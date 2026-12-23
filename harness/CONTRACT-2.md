@@ -31,12 +31,12 @@
 
 「함께 영향받는 화면」 = 바꿀 코드를 함께 쓰는 다른 화면이다(예: 문제 1에서는 상품 상세의 별점 · 홈의 종류 메뉴).
 
-- 원인:
-- 추천 방법과 이유:
-- 수정 파일(이 파일만 수정 스킬이 고친다 — 경로만):
-- 건드리지 않을 파일:
-- 함께 영향받는 화면:
-- 영향 요약(한 문장 — 기능마다의 근거는 아래 「영향 범위」 표):
+- 원인: 회원가 계산이 화면마다 따로 있고 규칙이 서로 다르다. 장바구니는 4,350 × 0.9 = 3,915를 10원 단위로 **반올림**해 3,920원이 되고(`catalog/shop_views.py:70`), 상세(`catalog/shop_views.py:17-19`) · 목록(`catalog/templatetags/member.py:16-18`) · 주문(`catalog/shop_views.py:92`)은 10원 미만을 **버려** 3,910원이 된다. 2개면 장바구니 합계 7,840원, 주문 금액 7,820원으로 고객 문의와 같다. 장바구니 · 주문 · 배너(`templates/partials/header_extra.html:11`)는 할인 숫자를 직접 적어 설정을 따르지 않는다. 그래서 15%로 바꾸려면 설정 1줄(`bakery/settings.py:69`)과 이 3줄, 모두 4줄을 고쳐야 한다.
+- 추천 방법과 이유: 할인율 읽기와 회원가 계산(버림 포함)을 새 모듈 `catalog/pricing.py` 한 곳에 두고, 목록 · 상세 · 장바구니 · 주문이 같은 함수를 쓴다. 배너의 할인율은 context processor가 같은 모듈에서 읽어 넘긴다. 설정을 읽는 곳이 1곳이 되어 15%도 설정 한 줄로 끝나고(제약 1), 뷰 · 템플릿에 할인 숫자와 버림 규칙이 남지 않는다(제약 2). 설정값(제약 3)과 금액 표시 형식 · 화면 구성(제약 4)은 그대로 둔다. 이미 있는 목록용 필터에 모으는 방법은 파일이 하나 적지만, 뷰와 context processor가 템플릿 필터 모듈에 기대게 된다.
+- 수정 파일(이 파일만 수정 스킬이 고친다 — 경로만): `catalog/pricing.py` · `catalog/shop_views.py` · `catalog/templatetags/member.py` · `catalog/context_processors.py` · `templates/partials/header_extra.html`
+- 건드리지 않을 파일: `bakery/settings.py`(할인율은 운영팀이 바꾼다) · `templates/base.html` · `templates/catalog/` 전체 · `catalog/views.py` · `catalog/models.py` · `catalog/templatetags/bakery_format.py` · `reservations/` · `templates/reservations/` 전체 · seed · 검증 도구
+- 함께 영향받는 화면: 머리글이 있는 모든 화면 — 요청의 다섯 곳 말고도 홈 `/`과 픽업 예약 `/reservations/new/`(예약 완료 포함)이 같은 배너와 context processor를 쓴다(`templates/base.html:57` · `bakery/settings.py:43`)
+- 영향 요약(한 문장 — 기능마다의 근거는 아래 「영향 범위」 표): 파일 5개(새 파일 1개 포함)를 바꾸면 목록 · 상세의 회원가, 장바구니 · 주문의 단가와 합계, 모든 화면의 머리글 배너가 영향을 받는다.
 - 자세한 분석: `notes/analysis-2.md`
 
 ## 지킬 기능 (회귀 테스트: 고치기 전후 모두 통과)
@@ -71,7 +71,17 @@
 
 | 바꿀 코드 (파일:함수) | 영향을 받는 기능 (어느 화면의 무엇) | 근거 (쓰는 곳 파일:줄) | 실행하는 테스트 |
 |---|---|---|---|
-| | | | |
+| `catalog/templatetags/member.py:member_price` | 상품 목록의 골드 회원가 칸 (P2) | `templates/catalog/product_list.html:22` | |
+| `catalog/shop_views.py:product_detail` | 상품 상세의 골드 회원가 (P2) | `catalog/urls.py:10` · `templates/catalog/product_detail.html:9` | |
+| `catalog/shop_views.py:cart_view` | 장바구니의 골드 단가 (C1) | `catalog/urls.py:12` · `templates/catalog/cart.html:13` | |
+| `catalog/shop_views.py:cart_view` | 장바구니에서 일반 등급에 정가를 보여 주는 부분 (P1) | `catalog/shop_views.py:72` · `templates/catalog/cart.html:13` | |
+| `catalog/shop_views.py:cart_view` | 장바구니의 줄 금액과 합계 (P3) | `catalog/shop_views.py:73-74` · `templates/catalog/cart.html:15,20` | |
+| `catalog/shop_views.py:order_create` | 주문 완료의 골드 단가 (P2) | `catalog/shop_views.py:92,96` · `templates/catalog/order_complete.html:12` | |
+| `catalog/shop_views.py:order_create` | 주문에서 일반 등급에 정가를 적용하는 부분 (P1) | `catalog/shop_views.py:94,96` · `templates/catalog/order_complete.html:12` | |
+| `catalog/shop_views.py:order_create` | 주문 완료의 줄 금액과 주문 금액 (P3) | `catalog/shop_views.py:95-99` · `templates/catalog/order_complete.html:14,19` | |
+| `catalog/context_processors.py:member` · `templates/partials/header_extra.html` | 머리글 배너의 할인율 — 홈과 픽업 예약 화면에도 보인다 (P4) | `bakery/settings.py:43` · `templates/base.html:57` | |
+| `templates/partials/header_extra.html` | 일반 등급에는 배너가 보이지 않는 부분 (새 기능) | `templates/partials/header_extra.html:11` · `templates/base.html:57` | |
+| `catalog/context_processors.py:member` | 머리글에서 고른 등급과 장바구니 개수를 보여 주는 부분 (새 기능) | `templates/partials/header_extra.html:6-7` · `templates/partials/nav_extra.html:1` | |
 
 ## 비교표 — 규칙으로 계산한 값과 지금 코드가 낸 값 (3단계에 테스트를 돌린 뒤 Claude가 채운다)
 
