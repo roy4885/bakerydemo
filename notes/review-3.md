@@ -39,3 +39,37 @@
 - 원인: 요일 기준이 어긋난 비교와 시각까지 같은 예약만 더하던 조회가 모두 없어졌다. 앱에 `strftime("%w")`나 같은 방식의 합계 조회가 남은 곳은 없다.
 - 함께 쓰는 곳: `reservation_new`는 `/reservations/new/`에서만 쓴다(`reservations/urls.py:8`). 「예약 현황」 표도 서울 날짜로 묶어(`reservations/status.py:25`) 한도 판단과 같은 기준이다.
 - 속임수: 테스트 데이터의 값에 맞춘 분기나 상수는 없다.
+
+---
+
+# 두 번째 리뷰 (`code-review`)
+
+**결론: 필수 수정 0개 · 참고 2개** (Standards 1개 · Spec 1개)
+
+- 담당 서브에이전트가 첫 리뷰를 읽지 않고 따로 판단한 결과를 메인 대화가 옮겨 적었다.
+- 범위: `fixed-2`(`2b00a89`) → `579814b`(`fixed-3`), 앱 파일은 `reservations/views.py` 두 줄
+- 명세: `docs/request-3.md` · `docs/rules-3.md` · `harness/CONTRACT-3.md` / 규칙: `CLAUDE.md`
+- 확인한 명령: `harness/check.py 3` — `[회귀 테스트] 9개 중 9개 통과` · `[재현 테스트] 2개 중 2개 통과`, `harness/mutate.py 3` — `6개 중 6개 잡았다`, `manage.py check` — 문제 없음, `manage.py test` — 40개 통과
+
+## 필수 수정
+
+없음
+
+## 참고
+
+둘 다 이번 수정이 만든 문제가 아니다.
+
+- Spec · `reservations/views.py:65-78` — 합계 조회와 저장이 트랜잭션이나 잠금으로 묶여 있지 않아, 동시에 들어온 두 예약이 한도를 넘길 수 있다(추측, 재현하지 않음). 업무 규칙에 동시 접수 조건은 없다. (첫 리뷰와 같은 지적)
+- Standards · `harness/CONTRACT-3.md` 「재현」 표 — 「화면 결과」 · 「규칙과 같나」 칸과 「규칙과 다른 경우」가 비어 있다. CLAUDE.md 「폴더」는 1단계에 채우라고 한다. 「문제 기록」 절이라 베이스라인 뒤에도 채울 수 있다. (새 지적)
+
+## 확인한 규칙
+
+| 축 | 규칙 | 지키나 | 근거 |
+|---|---|---|---|
+| Standards | 확정한 수정 파일만, 원인에 관련된 코드만 고친다 | 지킨다 | 비교식 두 곳(`reservations/views.py:51` · `:66`)만 바뀌었다 |
+| Standards | 테스트 · 업무 문서 · 검증 도구 · seed를 고치지 않는다 | 지킨다 | `baseline-3` 뒤로 해당 경로에 변경이 없다 |
+| Standards | 테스트 데이터에 맞춘 분기 · 상수가 없다 | 지킨다 | 저장된 휴무 요일과 입력 날짜로만 판단한다 |
+| Spec | RP1 | 지킨다 | `weekday()`와 저장값(`reservations/models.py:14`)이 모두 0 = 월요일 |
+| Spec | RP2~RP5 | 지킨다 | `reservations/views.py:47-50` · `:54-61`은 바뀌지 않았고 회귀 테스트가 통과한다 |
+| Spec | RP6 · 서울 날짜 | 지킨다 | `reservations/views.py:66`, `bakery/settings.py:59,61`. 08:00 예약(UTC로 전날)도 통과한다 |
+| Spec | 제약 1~3 | 지킨다 | 판단 순서(`:47-70`)와 저장(`:72-83`)이 그대로이고, 문구 · 설정 변경이 없다 |
