@@ -12,6 +12,21 @@
 - 업무 문서(`docs/`)에는 원인 · 고칠 방법 · 수정 파일이 없다. 근거는 사람이 화면에서 식별한 것(`notes/problems.md`) · 검증 기준 「문제 기록」 · 업무 문서와 직접 열어 본 코드다.
 - 베이스라인 태그 = 3단계(기능 중심 테스트)가 끝나면 참여자가 테스트와 검증 기준을 커밋하고 다는 git 태그(`baseline-N`)다. 이 커밋 뒤로 테스트를 고치지 않는다. `check.py N --label after`의 `[범위]`가 이 태그와 비교한다. 앞 문제를 고친 커밋에 `fixed-N` 태그를 달면, 다음 문제의 `--label after` 검사에 `--base fixed-N`을 붙인다.
 
+## 이번 작업
+
+문제 2 · 3에서 단계마다 쓰는 스킬이다. 참여자가 골랐다. 서브에이전트는 이 절을 보고 그 스킬의 절차를 따른다.
+
+| 단계 | 스킬 | SKILL.md 경로 |
+|---|---|---|
+| 원인 분석 | `diagnosing-bugs` | `.claude/skills/diagnosing-bugs/SKILL.md` |
+| 테스트 | `feature-tests` | `.claude/skills/feature-tests/SKILL.md` |
+| 수정(`review-diff` 리뷰 포함) | `fix-issue` | `.claude/skills/fix-issue/SKILL.md` |
+| 두 번째 리뷰 | `code-review` | `.claude/skills/code-review/SKILL.md` |
+
+- `diagnosing-bugs`는 4단계(원인 확인)까지만 하고 수정으로 넘어가지 않는다. 디버그 로그를 앱 코드에 넣지 않고, 결과는 「공통 규칙」의 여섯 항목과 `notes/analysis-N.md`에 적는다.
+- `code-review`는 수정을 커밋한 뒤에 돌린다. 비교할 태그와 업무 문서(`docs/request-N.md` · `docs/rules-N.md`)를 함께 넘긴다.
+- 용어집 · 설계 결정 기록 · 이슈 트래커는 없으니 만들지 말고 건너뛴다.
+
 ## 폴더
 
 폴더마다 역할과 Claude의 권한이다. 기본 하네스 프롬프트(교안의 첫 프롬프트)가 이 표를 읽고 폴더 단위로 권한 규칙을 만든다.
